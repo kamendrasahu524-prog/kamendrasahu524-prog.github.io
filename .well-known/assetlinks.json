@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "io.github.kamendrasahu524_prog.arrowout",
+    "sha256_cert_fingerprints": ["42:22:43:EB:66:EF:44:FF:26:1F:AC:31:57:E4:76:48:6D:9B:B5:05:62:74:65:A2:ED:C1:3B:E0:19:B2:73:04"]
+  }
+}]
