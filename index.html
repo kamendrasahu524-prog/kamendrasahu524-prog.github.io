@@ -15,7 +15,7 @@ main{height:100%;max-width:460px;margin:auto;display:flex;flex-direction:column;
 [hidden]{display:none!important}
 button{font:inherit;font-weight:700;border:0;border-radius:14px;padding:12px 18px;background:var(--card);color:var(--ink);cursor:pointer}
 button.go{background:var(--go);color:#2a1b47;font-size:1.4rem;padding:16px;box-shadow:0 5px #b97900}
-#home{justify-content:safe center;gap:14px;overflow:auto}#home .row{flex-wrap:wrap}#home>*{flex-shrink:0}#big{font-size:4.5rem!important}#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;overflow:auto}#shop{flex-wrap:wrap;justify-content:center}#shop button{padding:8px 10px;font-size:.85rem}
+#home{justify-content:safe center;gap:14px;overflow:auto}#home .row{flex-wrap:wrap}#home>*{flex-shrink:0}#big{font-size:4.5rem!important}.stats{display:flex;gap:8px}.stats div{flex:1;background:var(--card);border-radius:12px;padding:6px;font-size:.8rem;color:var(--soft)}.stats b{display:block;font-size:1.3rem;color:var(--ink)}#bc{border:8px solid var(--card);border-radius:18px;box-shadow:0 8px 24px #0004}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;overflow:auto}#shop{flex-wrap:wrap;justify-content:center}#shop button{padding:8px 10px;font-size:.85rem}
 h1{font-size:2.8rem;margin:0}
 #big{font-size:6rem;font-weight:800;line-height:1}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -28,11 +28,13 @@ p{margin:0;color:var(--soft);min-height:1.5em}
 <h1>Arrow Out ➶</h1>
 <div><div id="big">1</div><p>Your level</p></div>
 <button class="go" id="play">Play</button>
+<button id="block">🧩 Block Mode</button>
 <button id="map">🗺️ Level Map</button>
 <button id="daily">📅 Daily Challenge</button>
 <button id="time">⏱️ Time Attack (60s)</button>
 <p id="info"></p>
 <div class="row" id="shop"></div>
+<details><summary>🪙 Coin guide</summary><p>Earn: new level 15–25 · more stars on replay +5 each · Daily Challenge 50 (once a day) · Time Attack 1 per 50 points.<br>Spend: extra hint 30 · extra heart 50 · themes 100, 250, 500.</p></details>
 <p>Tap an arrow. If its path is clear, it slides out.</p>
 <button id="cupsBtn">🏆 Trophies</button>
 <div class="row" style="justify-content:center"><button id="snd"></button><button id="vib"></button><button id="mus"></button></div>
@@ -40,6 +42,14 @@ p{margin:0;color:var(--soft);min-height:1.5em}
 </main>
 <main id="cups" hidden><div class="row"><button id="cupsBack" aria-label="Home">←</button><b>Trophies</b><span></span></div><div id="list"></div></main>
 <main id="levels" hidden><div class="row"><button id="mapBack" aria-label="Home">←</button><b>Level Map</b><span></span></div><div id="grid"></div></main>
+<main id="blocks" hidden style="overflow:auto">
+<div class="row"><button id="bback" aria-label="Home">←</button><b id="btitle"></b><button id="bredo" aria-label="Restart">↻</button></div>
+<div class="stats" id="binfo"></div><canvas id="bc" style="touch-action:none;margin:auto"></canvas><p id="bmsg" aria-live="polite"></p>
+<div class="row"><button id="bprev" aria-label="Previous level">‹</button><button id="bundo">↶ Undo</button><button id="bhint"></button><button id="bnext" aria-label="Next level">›</button></div>
+<div class="row"><button id="blist">☰ Levels</button><button id="bsnd"></button></div>
+<div id="bgrid" class="grid" hidden></div>
+<details><summary>How to play</summary><svg viewBox="0 0 200 70" width="200" role="img" aria-label="Move the blocking piece down, then slide red out"><g fill="#0ea5a0"><rect x="45" y="12" width="14" height="40" rx="4"/><rect x="145" y="30" width="14" height="40" rx="4"/></g><g fill="#ff4d6d"><rect x="5" y="25" width="34" height="14" rx="4"/><rect x="164" y="8" width="34" height="14" rx="4"/></g><text x="90" y="40" fill="currentColor" font-size="20">→</text></svg><p>Drag blocks along their length. Clear the way and slide the red block out on the right. Fewer moves earn more stars.</p></details>
+</main>
 <main id="game" hidden>
 <div class="row"><button id="back" aria-label="Home">←</button><b id="title"></b><button id="redo" aria-label="Restart">↻</button></div>
 <div id="hearts"></div>
@@ -71,16 +81,17 @@ function endTime(){clearInterval(timer);over=true;touch();const c=score/50|0;sta
   $('msg').textContent='Time up! Score '+score+'  ·  +'+c+' 🪙';$('next').textContent='Home';$('next').hidden=false}
 const today=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
 let stats={c:0,p:0,h:0},opt={s:true,v:true,m:true};
-const TUNE=[262,330,392,440,392,330,294,0,330,392,523,440,392,294,330,0];let note=0;
-setInterval(()=>{if(!opt.m||!ac||document.hidden)return;const n=TUNE[note++%16];if(n)tone(n,.5,0,.04)},320);
+const TUNE=[523,0,659,784,0,659,880,784,587,0,698,880,0,698,988,880,659,0,784,1047,0,988,880,784,698,880,784,659,587,659,523,0],BASS=[131,175,165,196];let note=0;
+setInterval(()=>{if(!opt.m||!ac||document.hidden||$('home').hidden){note=0;return}const i=note++%32,n=TUNE[i];
+  if(n)tone(n,.22,0,.06,'triangle');if(i%2==0)tone(BASS[i>>3]*(i%4?1.5:1),.2,0,.08)},170);
 addEventListener('pointerdown',()=>{try{ac=ac||new AudioContext();ac.resume()}catch(e){}});
-Object.assign(stats,{streak:0,day:0,coins:0,best:0,own:[0],theme:0,stars:{}});
+Object.assign(stats,{streak:0,day:0,coins:0,best:0,own:[0],theme:0,stars:{},block:1,bm:{},bs:{}});
 try{Object.assign(stats,JSON.parse(localStorage.getItem('ao-stats')));Object.assign(opt,JSON.parse(localStorage.getItem('ao-opt')))}catch(e){}
 let pick=0;const lv=()=>pick||level;
 const sign=()=>{let h=2166136261;for(const c of 'ao:'+level+JSON.stringify(stats))h=Math.imul(h^c.charCodeAt(0),16777619);return String(h>>>0)};
 function save(){try{localStorage.setItem('ao-stats',JSON.stringify(stats));localStorage.setItem('ao-sig',sign());localStorage.setItem('ao-opt',JSON.stringify(opt))}catch(e){}}
 function beep(f,d,w=0){if(opt.s)tone(f,d,w,.15)}
-function tone(f,d,w,vol){try{ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+w;o.frequency.value=f;v.gain.setValueAtTime(vol,t);v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
+function tone(f,d,w,vol,type='sine'){try{ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+w;o.type=type;o.frequency.value=f;v.gain.setValueAtTime(vol,t);v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
 
 function build(n,seed=n){
   let s=seed*7919+13;const R=()=>(s=(s*16807)%2147483647)/2147483647;
@@ -173,7 +184,7 @@ function draw(now){
 function win(){
   if(over||arrows.some(a=>!a.gone))return;
   if(timed){arrows=build(5,Math.random()*1e6|0);size();return}
-  touch();const old=daily?0:stats.stars[lv()]||0,coins=(old?0:10)+Math.max(0,lives-old)*5;if(!daily)stats.stars[lv()]=Math.max(old,lives);stats.coins+=coins;
+  touch();const old=daily?0:stats.stars[lv()]||0,coins=daily?(stats.dd===today()?0:50):(old?0:10)+Math.max(0,lives-old)*5;if(daily)stats.dd=today();if(!daily)stats.stars[lv()]=Math.max(old,lives);stats.coins+=coins;
   over=true;stats.c++;if(lives==3)stats.p++;if(hints==maxH)stats.h++;save();beep(523,.1);beep(659,.1,.1);beep(784,.25,.2);if(!daily&&lv()==level)level++;
   for(let i=0;i<90;i++)bits.push({x:cell*W/2,y:cell*H/2,a:Math.random()*9-4.5,b:-Math.random()*8,c:COL[i%5]});try{localStorage.setItem('teer-level',level)}catch(e){}save();
   $('msg').textContent='⭐'.repeat(lives)+' Score '+score+'  ·  +'+coins+' 🪙';$('next').textContent=daily?'Home':'Next level';$('next').hidden=false;
@@ -187,9 +198,11 @@ cv.onpointerdown=e=>{
   if(canExit(best)){const now=performance.now();combo=now-last<2500?combo+1:1;last=now;score+=10*combo;beep(440+Math.random()*200,.12);best.moving=true;best.t=performance.now();hinted=null;$('msg').textContent='Score '+score+(combo>1?'  🔥 Combo x'+combo:'')}
   else{combo=0;best.bad=performance.now()+500;if(timed)left-=3;else lives--;hud();beep(130,.2);opt.v&&navigator.vibrate&&navigator.vibrate(80);
     $('msg').textContent='Path is blocked';
-    if(timed&&left<=0)endTime();else if(!lives){over=true;$('msg').textContent='Out of hearts! Tap ↻ to try again'}}
+    if(timed&&left<=0)endTime();else if(!lives){over=true;$('msg').textContent='Out of hearts! Tap ↻ to retry, or buy a heart';$('next').textContent='+1 ♥  🪙50';$('next').hidden=false}}
 };
-$('hint').onclick=()=>{if(over||!hints||hinted)return;hinted=arrows.find(a=>!a.gone&&!a.moving&&canExit(a))||null;if(hinted)$('hint').textContent='💡 Hint ('+(--hints)+')'};
+$('hint').onclick=()=>{if(over||hinted)return;const t=arrows.find(a=>!a.gone&&!a.moving&&canExit(a));if(!t)return;
+  if(hints)hints--;else if(stats.coins>=30){stats.coins-=30;save()}else{$('msg').textContent='Need 30 coins for a hint';return}
+  hinted=t;$('hint').textContent='💡 Hint ('+(hints||'🪙30')+')'};
 const CUPS=[['🥉','First escape','c',1],['🥈','Clear 10 levels','c',10],['🥇','Clear 25 levels','c',25],['🏆','Clear 50 levels','c',50],['❤️','5 levels without losing a heart','p',5],['💎','20 levels without losing a heart','p',20],['🧠','10 levels without hints','h',10]];
 $('cupsBtn').onclick=()=>{$('list').innerHTML=CUPS.map(([i,t,s,n])=>'<p style="opacity:'+(stats[s]>=n?1:.45)+'">'+i+' '+t+' ('+Math.min(stats[s],n)+'/'+n+')</p>').join('');$('home').hidden=true;$('cups').hidden=false};
 $('cupsBack').onclick=()=>{$('cups').hidden=true;$('home').hidden=false};
@@ -202,9 +215,75 @@ $('time').onclick=()=>{timed=true;daily=false;$('home').hidden=true;$('game').hi
 $('daily').onclick=()=>{timed=false;daily=true;$('home').hidden=true;$('game').hidden=false;start()};
 $('play').onclick=()=>{pick=0;timed=false;daily=false;$('home').hidden=true;$('game').hidden=false;start()};
 $('back').onclick=()=>{$('game').hidden=true;$('home').hidden=false;$('big').textContent=level;clearInterval(timer);info()};
-$('redo').onclick=start;$('next').onclick=()=>{if(daily||timed)return $('back').onclick();if(pick&&++pick>=level)pick=0;start()};
+$('redo').onclick=start;$('next').onclick=()=>{if(!lives&&!timed){if(stats.coins<50){$('msg').textContent='Need 50 coins. Tap ↻ to retry';return}stats.coins-=50;save();lives=1;over=false;$('next').hidden=true;hud();$('msg').textContent='Keep going!';return}if(daily||timed)return $('back').onclick();if(pick&&++pick>=level)pick=0;start()};
 addEventListener('resize',()=>{if(!$('game').hidden)size()});
-try{const g0=localStorage.getItem('ao-sig');if(g0&&g0!==sign()){level=1;Object.assign(stats,{c:0,p:0,h:0,coins:0,own:[0],theme:0,best:0,streak:0,stars:{}});save()}}catch(e){}
+try{const g0=localStorage.getItem('ao-sig');if(g0&&g0!==sign()){level=1;Object.assign(stats,{c:0,p:0,h:0,coins:0,own:[0],theme:0,best:0,streak:0,stars:{},block:1,bm:{},bs:{}});save()}}catch(e){}
 $('big').textContent=level;info();requestAnimationFrame(draw);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+<script>
+(()=>{
+const c=$('bc'),x=c.getContext('2d'),N=6;
+let ex=0,n=1,P,pos,goal,moves,hist,hints,drag,done,mark=-1,S;
+const at=(k,s)=>Math.floor(s/6**k)%6;
+function grid(s){const g=new Array(36).fill(-1);P.forEach((p,i)=>{const o=at(i,s);for(let j=0;j<p.len;j++)g[p.h?p.fix*6+o+j:(o+j)*6+p.fix]=i});return g}
+function next(s){const g=grid(s),out=[];P.forEach((p,i)=>{const o=at(i,s);for(const d of[-1,1])for(let q=o+d;q>=0&&q+p.len<=6;q+=d){const e=d<0?q:q+p.len-1;if(g[p.h?p.fix*6+e:e*6+p.fix]>=0)break;out.push([s+(q-o)*6**i,i,q])}});return out}
+// सबसे छोटा हल (BFS)
+function solve(s){const seen=new Map([[s,null]]),q=[[s,0]];
+  for(let h=0;h<q.length&&h<15000;h++){const[t,d]=q[h];
+    if(at(0,t)==4){let u=t,first=null;while(seen.get(u)){first=seen.get(u);u=first.from}return{d,first}}
+    for(const[v,i,o]of next(t))if(!seen.has(v)){seen.set(v,{from:t,i,o});q.push([v,d+1])}}
+  return null}
+function make(lv){let z=lv*6007+11;const R=()=>(z=(z*16807)%2147483647)/2147483647;
+  const want=Math.min(2+lv,14);let best;
+  for(let t=0;t<120&&!(best&&best.d>=want);t++){
+    const ps=[{h:1,fix:2,len:2}],start=[0],used=new Set(['0,2','1,2']),count=5+Math.min(lv,7)+(R()*2|0);
+    for(let k=0;k<80&&ps.length<Math.min(count,12);k++){
+      const h=R()<.5,len=R()<.25?3:2,fix=R()*6|0,o=R()*(7-len)|0;
+      if(h&&fix==2)continue;
+      const cells=[...Array(len)].map((_,j)=>h?(o+j)+','+fix:fix+','+(o+j));
+      if(cells.some(v=>used.has(v)))continue;
+      cells.forEach(v=>used.add(v));ps.push({h,fix,len});start.push(o)}
+    P=ps;const s=start.reduce((a,o,i)=>a+o*6**i,0),r=solve(s);
+    if(r&&r.d>1&&(!best||Math.abs(r.d-want)<Math.abs(best.d-want)))best={P:ps,s,d:r.d}}
+  return best}
+function load(k){n=k;ex=0;$('bgrid').hidden=true;const b=make(n);P=b.P;S=pos=b.s;goal=b.d;moves=0;hist=[];hints=3;done=false;mark=-1;ui('Slide the red block out →')}
+function ui(m){$('btitle').textContent='Block '+n+(n<10?' · Easy':n<25?' · Medium':' · Hard');
+  $('binfo').innerHTML=[['Moves',moves],['Target',goal],['Best',stats.bm[n]||'-'],['🪙 Coins',stats.coins]].map(([a,b])=>'<div>'+a+'<b>'+b+'</b></div>').join('');$('bsnd').textContent=opt.s?'🔊 Sound':'🔇 Muted';
+  $('bmsg').textContent=m;$('bhint').textContent='💡 '+(hints||'🪙30');$('bnext').disabled=n>=stats.block;draw()}
+function draw(){const w=Math.min(innerWidth-48,400,innerHeight*.45),u=w/6,q=devicePixelRatio||1;
+  c.style.width=c.style.height=w+'px';c.width=c.height=w*q;x.setTransform(q,0,0,q,0,0);
+  x.fillStyle='rgba(139,92,246,.15)';x.fillRect(0,0,w,w);x.fillStyle='rgba(139,92,246,.18)';for(let i=0;i<36;i++){x.beginPath();x.roundRect(i%6*u+5,(i/6|0)*u+5,u-10,u-10,8);x.fill()}
+    x.fillStyle='rgba(255,176,0,.3)';x.fillRect(w-u,u*2,u,u);x.fillStyle='#ffb000';x.beginPath();x.moveTo(w-u*.6,u*2.25);x.lineTo(w-u*.15,u*2.5);x.lineTo(w-u*.6,u*2.75);x.fill();
+  P.forEach((p,i)=>{let o=at(i,pos);if(drag&&drag.i==i)o=drag.o;
+    const X=(p.h?o:p.fix)*u,Y=(p.h?p.fix:o)*u,W=(p.h?p.len:1)*u,H=(p.h?1:p.len)*u;
+    x.fillStyle=i==0?'#a81e3d':p.h?'#5b34b8':'#086b68';x.beginPath();x.roundRect(X+3+(i?0:ex),Y+7,W-6,H-9,12);x.fill();
+    x.fillStyle=i==0?'#ff4d6d':p.h?'#8b5cf6':'#0ea5a0';x.beginPath();x.roundRect(X+3+(i?0:ex),Y+3,W-6,H-10,12);x.fill();x.fillStyle='rgba(255,255,255,.22)';x.beginPath();x.roundRect(X+8+(i?0:ex),Y+7,W-16,Math.min(10,H-14),5);x.fill();
+    if(i==mark){x.strokeStyle='#ffb000';x.lineWidth=5;x.stroke()}
+    x.strokeStyle='rgba(255,255,255,.6)';x.lineWidth=4;x.lineCap=x.lineJoin='round';const cx=X+W/2+(i?0:ex),cy=Y+H/2;x.beginPath();
+    for(const k of[-1,0,1]){if(i==0){x.moveTo(cx+k*u*.3-u*.08,cy-u*.16);x.lineTo(cx+k*u*.3+u*.08,cy);x.lineTo(cx+k*u*.3-u*.08,cy+u*.16)}
+      else if(p.h){x.moveTo(cx+k*10,cy-u*.15);x.lineTo(cx+k*10,cy+u*.15)}else{x.moveTo(cx-u*.15,cy+k*10);x.lineTo(cx+u*.15,cy+k*10)}}x.stroke()})}
+const cell=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)/r.width*6,(e.clientY-r.top)/r.height*6]};
+c.onpointerdown=e=>{if(done)return;const[a,b]=cell(e),i=grid(pos)[(b|0)*6+(a|0)];if(!(i>=0))return;
+  const p=P[i],o=at(i,pos),ok=next(pos).filter(m=>m[1]==i).map(m=>m[2]);
+  drag={i,o,from:o,s:p.h?a:b,lo:Math.min(o,...ok),hi:Math.max(o,...ok)};c.setPointerCapture(e.pointerId)};
+c.onpointermove=e=>{if(!drag)return;const v=cell(e)[P[drag.i].h?0:1];drag.o=Math.max(drag.lo,Math.min(drag.hi,drag.from+v-drag.s));draw()};
+c.onpointerup=c.onpointercancel=()=>{if(!drag)return;const{i,from}=drag,o=Math.round(drag.o);drag=null;
+  if(o==from)return draw();
+  hist.push(pos);pos+=(o-from)*6**i;moves++;mark=-1;beep(300+o*40,.08);
+  if(at(0,pos)!=4)return ui('');
+  done=true;const stars=moves<=goal?3:moves<=goal+4?2:1,old=stats.bs[n]||0,coins=(old?0:10)+Math.max(0,stars-old)*5;
+  stats.bs[n]=Math.max(old,stars);stats.bm[n]=Math.min(stats.bm[n]||999,moves);stats.coins+=coins;
+  if(n>=stats.block)stats.block=n+1;touch();save();beep(523,.1);beep(659,.1,.1);beep(784,.25,.2);
+  const t0=performance.now(),k=n,go=t=>{if(n!==k||!done)return;ex=Math.min((t-t0)/2,c.clientWidth/3);draw();if(ex<c.clientWidth/3)requestAnimationFrame(go)};requestAnimationFrame(go);ui('⭐'.repeat(stars)+' Solved!  +'+coins+' 🪙')};
+$('bundo').onclick=()=>{if(done||!hist.length)return;pos=hist.pop();moves--;mark=-1;ui('')};
+$('bredo').onclick=()=>load(n);
+$('bhint').onclick=()=>{if(done)return;const r=solve(pos);if(!r||!r.first)return ui('Try Undo');if(hints)hints--;else if(stats.coins>=30){stats.coins-=30;save()}else return ui('Need 30 coins for a hint');mark=r.first.i;const p=P[mark],d=r.first.o-at(mark,pos);ui('Move the marked block '+(p.h?(d>0?'right →':'left ←'):(d>0?'down ↓':'up ↑'))+' '+Math.abs(d))};
+$('bsnd').onclick=()=>{opt.s=!opt.s;save();$('bsnd').textContent=opt.s?'🔊 Sound':'🔇 Muted'};
+$('blist').onclick=()=>{const g=$('bgrid');g.hidden=!g.hidden;g.innerHTML='';for(let i=1;i<=stats.block;i++){const b=document.createElement('button'),k=stats.bs[i]||0;b.textContent=i+' '+'★'.repeat(k)+'☆'.repeat(3-k);b.onclick=()=>load(i);g.append(b)}};
+$('bprev').onclick=()=>{if(n>1)load(n-1)};
+$('bnext').onclick=()=>{if(n<stats.block)load(n+1)};
+$('block').onclick=()=>{$('home').hidden=true;$('blocks').hidden=false;load(stats.block)};
+$('bback').onclick=()=>{$('blocks').hidden=true;$('home').hidden=false;info()};
+})();
 </script></body></html>
