@@ -88,8 +88,7 @@ addEventListener('pointerdown',()=>{try{ac=ac||new AudioContext();ac.resume()}ca
 Object.assign(stats,{streak:0,day:0,coins:0,best:0,own:[0],theme:0,stars:{},block:1,bm:{},bs:{}});
 try{Object.assign(stats,JSON.parse(localStorage.getItem('ao-stats')));Object.assign(opt,JSON.parse(localStorage.getItem('ao-opt')))}catch(e){}
 let pick=0;const lv=()=>pick||level;
-const sign=()=>{let h=2166136261;for(const c of 'ao:'+level+JSON.stringify(stats))h=Math.imul(h^c.charCodeAt(0),16777619);return String(h>>>0)};
-function save(){try{localStorage.setItem('ao-stats',JSON.stringify(stats));localStorage.setItem('ao-sig',sign());localStorage.setItem('ao-opt',JSON.stringify(opt))}catch(e){}}
+function save(){try{localStorage.setItem('ao-stats',JSON.stringify(stats));localStorage.setItem('ao-opt',JSON.stringify(opt))}catch(e){}}
 function beep(f,d,w=0){if(opt.s)tone(f,d,w,.15)}
 function tone(f,d,w,vol,type='sine'){try{ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+w;o.type=type;o.frequency.value=f;v.gain.setValueAtTime(vol,t);v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
 
@@ -217,7 +216,7 @@ $('play').onclick=()=>{pick=0;timed=false;daily=false;$('home').hidden=true;$('g
 $('back').onclick=()=>{$('game').hidden=true;$('home').hidden=false;$('big').textContent=level;clearInterval(timer);info()};
 $('redo').onclick=start;$('next').onclick=()=>{if(!lives&&!timed){if(stats.coins<50){$('msg').textContent='Need 50 coins. Tap ↻ to retry';return}stats.coins-=50;save();lives=1;over=false;$('next').hidden=true;hud();$('msg').textContent='Keep going!';return}if(daily||timed)return $('back').onclick();if(pick&&++pick>=level)pick=0;start()};
 addEventListener('resize',()=>{if(!$('game').hidden)size()});
-try{const g0=localStorage.getItem('ao-sig');if(g0&&g0!==sign()){level=1;Object.assign(stats,{c:0,p:0,h:0,coins:0,own:[0],theme:0,best:0,streak:0,stars:{},block:1,bm:{},bs:{}});save()}}catch(e){}
+if(stats.c<level-1){stats.c=level-1;save()}
 $('big').textContent=level;info();requestAnimationFrame(draw);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
