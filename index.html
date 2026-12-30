@@ -27,6 +27,7 @@ p{margin:0;color:var(--soft);min-height:1.5em}
 <h1>Arrow Out ➶</h1>
 <div><div id="big">1</div><p>Your level</p></div>
 <button class="go" id="play">Play</button>
+<button id="daily">📅 Daily Challenge</button>
 <p>Tap an arrow. If its path is clear, it slides out.</p>
 <button id="cupsBtn">🏆 Trophies</button>
 <div class="row" style="justify-content:center"><button id="snd"></button><button id="vib"></button></div>
@@ -44,18 +45,25 @@ p{margin:0;color:var(--soft);min-height:1.5em}
 const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
 let level=1;try{level=+localStorage.getItem('teer-level')||1}catch(e){}
 let W,H,arrows,lives,cell,hints=3,hinted=null,over=false,ac;
+const COL=['#8b5cf6','#f08c00','#0ea5a0','#3b82f6','#65a30d'];
+let daily=false,score=0,combo=0,last=0,bits=[];
+const today=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
 let stats={c:0,p:0,h:0},opt={s:true,v:true};
 try{Object.assign(stats,JSON.parse(localStorage.getItem('ao-stats')));Object.assign(opt,JSON.parse(localStorage.getItem('ao-opt')))}catch(e){}
 function save(){try{localStorage.setItem('ao-stats',JSON.stringify(stats));localStorage.setItem('ao-opt',JSON.stringify(opt))}catch(e){}}
 function beep(f,d,w=0){if(!opt.s)return;try{ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+w;o.frequency.value=f;v.gain.setValueAtTime(.15,t);v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
 
-function build(n){
-  let s=n*7919+13;const R=()=>(s=(s*16807)%2147483647)/2147483647;
+function build(n,seed=n){
+  let s=seed*7919+13;const R=()=>(s=(s*16807)%2147483647)/2147483647;
   W=Math.min(8+(n>>1)+(n>>3),17);H=Math.round(W*1.35);
-  const shape=n%4; // 0 हीरा, 2 गोला, बाकी चौकोर
-  const inside=(x,y)=>{if(x<0||y<0||x>=W||y>=H)return false;if(W<9)return true;
-    const a=Math.abs(x-(W-1)/2)/(W/2),b=Math.abs(y-(H-1)/2)/(H/2);
-    return shape==0?a+b<=1.25:shape==2?a*a+b*b<=1.2:true};
+  const shape=seed%5; // 1 heart, 2 circle, 3 diamond, 4 cross
+  const inside=(x,y)=>{if(x<0||y<0||x>=W||y>=H)return false;
+    const u=(x-(W-1)/2)/(W/2),v=(y-(H-1)/2)/(H/2),p=u*1.2,q=.1-v*1.2;
+    if(shape==1)return (p*p+q*q-1)**3-p*p*q**3<=.15;
+    if(shape==2)return u*u+v*v<=1.15;
+    if(shape==3)return Math.abs(u)+Math.abs(v)<=1.25;
+    if(shape==4)return Math.abs(u)<.6||Math.abs(v)<.6;
+    return true};
   const used=new Set(),out=[],D=[[1,0],[-1,0],[0,1],[0,-1]],k=(x,y)=>x+','+y;
   let best=null,seen=0;
   const take=()=>{out.forEach(o=>{if([...best.cells].some(c=>o.ray.has(c)))o.blocked=true});best.cells.forEach(c=>used.add(c));out.push(best);best=null;seen=0};
@@ -69,7 +77,7 @@ function build(n){
     const path=[[x,y]];
     if(!free(x-d[0],y-d[1]))continue;
     path.push([x-d[0],y-d[1]]);
-    let dir=[-d[0],-d[1]];const len=3+R()*(7+Math.min(n,10))|0;
+    let dir=[-d[0],-d[1]];const len=2+R()*6|0;
     while(path.length<len){
       const [a,b]=path[path.length-1];
       const opts=D.filter(e=>free(a+e[0],b+e[1]));
@@ -83,6 +91,10 @@ function build(n){
     if(++seen>=Math.min(2+n,14))take();
   }
   if(best)take();
+  // खाली जगह भरें: पूँछ बढ़ाएँ, बाद वाले तीरों का रास्ता रोके बिना
+  for(let grew=true;grew;){grew=false;out.forEach((a,i)=>{const [x,y]=a.pts[0];
+    const o=D.map(e=>[x+e[0],y+e[1]]).filter(c=>inside(...c)&&!used.has(k(...c))&&out.slice(i).every(q=>!q.ray.has(k(...c))));
+    if(o.length&&a.pts.length<12){const c=o[R()*o.length|0];a.pts.unshift(c);used.add(k(...c));grew=true}})}
   return out;
 }
 const canExit=a=>{const [x,y]=a.pts[a.pts.length-1];
@@ -91,8 +103,8 @@ const canExit=a=>{const [x,y]=a.pts[a.pts.length-1];
   return true};
 
 function start(){
-  arrows=build(level);hints=3;$('hint').textContent='💡 Hint (3)';lives=3;over=false;hinted=null;
-  $('title').textContent='Level '+level;$('msg').textContent='Get all the arrows out';
+  arrows=daily?build(14,today()):build(level);score=0;combo=0;bits=[];hints=3;$('hint').textContent='💡 Hint (3)';lives=3;over=false;hinted=null;
+  $('title').textContent=daily?'Daily Challenge':'Level '+level;$('msg').textContent='Get all the arrows out';
   $('next').hidden=true;hud();size();
 }
 const hud=()=>$('hearts').textContent='♥'.repeat(lives)+'♡'.repeat(3-lives);
@@ -107,6 +119,7 @@ function draw(now){
   if($('game').hidden||!arrows)return;
   g.clearRect(0,0,cell*W,cell*H);
   const css=getComputedStyle(document.documentElement),col=n=>css.getPropertyValue(n);
+  for(const p of bits){p.x+=p.a;p.y+=p.b;p.b+=.25;g.fillStyle=p.c;g.fillRect(p.x,p.y,6,6)}
   for(const a of arrows){
     if(a.gone)continue;
     let pts=a.pts;const n=pts.length,[hx,hy]=pts[n-1];
@@ -118,6 +131,7 @@ function draw(now){
       pts=[at(s)];for(let i=(s|0)+1;i<s+n-1;i++)pts.push(all[i]);pts.push(at(s+n-1));
     }
     g.strokeStyle=g.fillStyle=col(now<a.bad?'--bad':a===hinted?'--hint':'--ink');
+    if(now>=a.bad&&a!==hinted)g.strokeStyle=g.fillStyle=COL[arrows.indexOf(a)%5];
     g.lineWidth=Math.max(2,cell*(a===hinted?.28:.16));g.lineCap=g.lineJoin='round';
     const P=p=>[(p[0]+.5)*cell,(p[1]+.5)*cell];
     g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...P(p)):g.moveTo(...P(p)));g.stroke();
@@ -127,8 +141,9 @@ function draw(now){
 }
 function win(){
   if(over||arrows.some(a=>!a.gone))return;
-  over=true;stats.c++;if(lives==3)stats.p++;if(hints==3)stats.h++;save();beep(523,.1);beep(659,.1,.1);beep(784,.25,.2);level++;try{localStorage.setItem('teer-level',level)}catch(e){}
-  $('msg').textContent='Well done! Level complete 🎉';$('next').hidden=false;
+  over=true;stats.c++;if(lives==3)stats.p++;if(hints==3)stats.h++;save();beep(523,.1);beep(659,.1,.1);beep(784,.25,.2);if(!daily)level++;
+  for(let i=0;i<90;i++)bits.push({x:cell*W/2,y:cell*H/2,a:Math.random()*9-4.5,b:-Math.random()*8,c:COL[i%5]});try{localStorage.setItem('teer-level',level)}catch(e){}
+  $('msg').textContent='⭐'.repeat(lives)+' Well done! Score '+score;$('next').textContent=daily?'Home':'Next level';$('next').hidden=false;
 }
 cv.onpointerdown=e=>{
   if(over)return;
@@ -136,8 +151,8 @@ cv.onpointerdown=e=>{
   let best=null,m=.8;
   for(const a of arrows)if(!a.gone&&!a.moving)for(const p of a.pts){const d=Math.hypot(p[0]-x,p[1]-y);if(d<m){m=d;best=a}}
   if(!best)return;
-  if(canExit(best)){beep(440+Math.random()*200,.12);best.moving=true;best.t=performance.now();hinted=null;$('msg').textContent=''}
-  else{best.bad=performance.now()+500;lives--;hud();beep(130,.2);opt.v&&navigator.vibrate&&navigator.vibrate(80);
+  if(canExit(best)){const now=performance.now();combo=now-last<2500?combo+1:1;last=now;score+=10*combo;beep(440+Math.random()*200,.12);best.moving=true;best.t=performance.now();hinted=null;$('msg').textContent='Score '+score+(combo>1?'  🔥 Combo x'+combo:'')}
+  else{combo=0;best.bad=performance.now()+500;lives--;hud();beep(130,.2);opt.v&&navigator.vibrate&&navigator.vibrate(80);
     $('msg').textContent='Path is blocked';
     if(!lives){over=true;$('msg').textContent='Out of hearts! Tap ↻ to try again'}}
 };
@@ -147,9 +162,10 @@ $('cupsBtn').onclick=()=>{$('list').innerHTML=CUPS.map(([i,t,s,n])=>'<p style="o
 $('cupsBack').onclick=()=>{$('cups').hidden=true;$('home').hidden=false};
 const label=()=>{$('snd').textContent=opt.s?'🔊 Sound on':'🔇 Sound off';$('vib').textContent=opt.v?'📳 Vibration on':'Vibration off'};
 $('snd').onclick=()=>{opt.s=!opt.s;save();label();beep(600,.1)};$('vib').onclick=()=>{opt.v=!opt.v;save();label()};label();
-$('play').onclick=()=>{$('home').hidden=true;$('game').hidden=false;start()};
+$('daily').onclick=()=>{daily=true;$('home').hidden=true;$('game').hidden=false;start()};
+$('play').onclick=()=>{daily=false;$('home').hidden=true;$('game').hidden=false;start()};
 $('back').onclick=()=>{$('game').hidden=true;$('home').hidden=false;$('big').textContent=level};
-$('redo').onclick=$('next').onclick=start;
+$('redo').onclick=start;$('next').onclick=()=>daily?$('back').onclick():start();
 addEventListener('resize',()=>{if(!$('game').hidden)size()});
 $('big').textContent=level;requestAnimationFrame(draw);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
